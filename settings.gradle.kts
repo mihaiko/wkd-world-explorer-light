@@ -30,8 +30,10 @@ stonecutter {
         version("1.17.1-forge", "1.17.1").buildscript("build.forge-fg7-reobf.gradle.kts")
         version("1.18.2-fabric", "1.18.2").buildscript("build.fabric-remap.gradle.kts")
         version("1.18.2-forge", "1.18.2").buildscript("build.forge-legacy.gradle.kts")
+        version("1.19-fabric", "1.19").buildscript("build.fabric-remap.gradle.kts")
         version("1.19.2-fabric", "1.19.2").buildscript("build.fabric-remap.gradle.kts")
         version("1.19.2-forge", "1.19.2").buildscript("build.forge-legacy.gradle.kts")
+        version("1.19.3-fabric", "1.19.3").buildscript("build.fabric-remap.gradle.kts")
         version("1.19.4-fabric", "1.19.4").buildscript("build.fabric-remap.gradle.kts")
         version("1.19.4-forge", "1.19.4").buildscript("build.forge-legacy.gradle.kts")
 

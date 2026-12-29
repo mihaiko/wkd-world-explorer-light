@@ -8,10 +8,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 public final class ModConfig {
+    private static final String WORLD_SEPARATOR = "#";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     private String openBehavior = OpenBehavior.CONFIRM.getId();
@@ -21,7 +25,10 @@ public final class ModConfig {
     private double defaultZoom2d = ModConstants.DEFAULT_ZOOM_2D;
     private double defaultDistance3d = ModConstants.DEFAULT_DISTANCE_3D;
     private String baseUrl = ModConstants.DEFAULT_BASE_URL;
+    /** Keys: the server's address, or address#worldHash for a seed known to belong to that world. */
     private Map<String, SavedServerSeed> serverSeeds = new LinkedHashMap<String, SavedServerSeed>();
+    /** Addresses seen moving the player between worlds without a new connection. */
+    private Set<String> serverNetworks = new LinkedHashSet<String>();
 
     public static ModConfig defaults() {
         return new ModConfig();
@@ -40,8 +47,28 @@ public final class ModConfig {
             }
             parsed.sanitize();
             return parsed;
-        } catch (IOException | JsonParseException ignored) {
+        } catch (IOException | JsonParseException | NumberFormatException e) {
+            // Keep the player's file: the next save would write over it, saved seeds included.
+            backUpUnreadable(file, e);
             return defaults();
+        }
+    }
+
+    private static void backUpUnreadable(Path file, Exception reason) {
+        String name = file.getFileName().toString();
+        for (int i = 1; i <= 100; i++) {
+            Path backup = file.resolveSibling(name + ".unreadable" + (i == 1 ? "" : "-" + i));
+            if (Files.exists(backup)) {
+                continue;
+            }
+            try {
+                Files.copy(file, backup);
+                System.err.println("[" + ModConstants.MOD_NAME + "] Could not read " + name + " (" + reason.getMessage()
+                        + "). Using the default settings; your file is kept as " + backup.getFileName() + ".");
+            } catch (IOException copyFailed) {
+                System.err.println("[" + ModConstants.MOD_NAME + "] Could not read " + name + " or copy it: " + copyFailed);
+            }
+            return;
         }
     }
 
@@ -55,7 +82,10 @@ public final class ModConfig {
             Files.createDirectories(parent);
         }
         String json = GSON.toJson(this) + "\n";
-        Files.write(file, json.getBytes(StandardCharsets.UTF_8));
+        // Write next to the file and swap, so a crash half way never leaves a cut-off file.
+        Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+        Files.write(temp, json.getBytes(StandardCharsets.UTF_8));
+        Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
     }
 
     public void sanitize() {
@@ -80,6 +110,9 @@ public final class ModConfig {
             }
         }
         serverSeeds = normalized;
+        if (serverNetworks == null) {
+            serverNetworks = new LinkedHashSet<String>();
+        }
     }
 
     public OpenBehavior getOpenBehavior() {
@@ -142,15 +175,41 @@ public final class ModConfig {
         this.baseUrl = WorldExplorerUrlBuilder.normalizeBaseUrl(baseUrl);
     }
 
-    public SavedServerSeed getServerSeed(String serverKey) {
+    /**
+     * Finds the seed saved for the world the player is in.
+     *
+     * @param worldHash the world's seed fingerprint, or null when the game doesn't send one.
+     */
+    public FoundSeed findServerSeed(String serverKey, Long worldHash) {
         String key = WorldContext.normalizeServerKey(serverKey);
         if (key == null || serverSeeds == null) {
             return null;
         }
-        return serverSeeds.get(key);
+        SavedServerSeed plain = serverSeeds.get(key);
+        if (worldHash != null) {
+            SavedServerSeed exact = serverSeeds.get(worldKey(key, worldHash));
+            if (exact != null) {
+                return new FoundSeed(exact, false);
+            }
+            boolean sameWorld = plain != null
+                    && (worldHash.equals(plain.worldHash) || WorldHash.matches(worldHash, plain.seed));
+            return sameWorld ? new FoundSeed(plain, false) : null;
+        }
+
+        int count = plain != null ? 1 : 0;
+        SavedServerSeed latest = plain;
+        for (Map.Entry<String, SavedServerSeed> entry : serverSeeds.entrySet()) {
+            if (entry.getKey().startsWith(key + WORLD_SEPARATOR)) {
+                count++;
+                if (plain == null) {
+                    latest = entry.getValue();
+                }
+            }
+        }
+        return latest == null ? null : new FoundSeed(latest, count > 1 || isServerNetwork(key));
     }
 
-    public void putServerSeed(String serverKey, long seed, WorldType worldType) {
+    public void putServerSeed(String serverKey, Long worldHash, long seed, WorldType worldType, boolean typed) {
         String key = WorldContext.normalizeServerKey(serverKey);
         if (key == null) {
             return;
@@ -158,24 +217,75 @@ public final class ModConfig {
         if (serverSeeds == null) {
             serverSeeds = new LinkedHashMap<String, SavedServerSeed>();
         }
-        serverSeeds.put(key, new SavedServerSeed(seed, worldType != null ? worldType : WorldType.DEFAULT));
+        SavedServerSeed entry = new SavedServerSeed(seed, worldType != null ? worldType : WorldType.DEFAULT);
+        entry.typed = typed;
+        if (WorldHash.matches(worldHash, seed)) {
+            serverSeeds.put(worldKey(key, worldHash), entry);
+        } else {
+            // A server may send a made-up fingerprint: remember which one the seed was entered under.
+            entry.worldHash = worldHash;
+            serverSeeds.put(key, entry);
+        }
     }
 
-    public boolean removeServerSeed(String serverKey) {
+    /** Removes the seed saved for the world the player is in; seeds of the server's other worlds stay. */
+    public boolean removeServerSeed(String serverKey, Long worldHash) {
+        boolean removed = false;
+        FoundSeed found = findServerSeed(serverKey, worldHash);
+        while (found != null) {
+            removed |= serverSeeds.values().remove(found.entry);
+            FoundSeed next = findServerSeed(serverKey, worldHash);
+            if (worldHash == null || (next != null && next.entry == found.entry)) {
+                break;
+            }
+            found = next;
+        }
+        return removed;
+    }
+
+    public boolean isServerNetwork(String serverKey) {
         String key = WorldContext.normalizeServerKey(serverKey);
-        if (key == null || serverSeeds == null) {
+        return key != null && serverNetworks != null && serverNetworks.contains(key);
+    }
+
+    /** @return true if this address wasn't known as a network before. */
+    public boolean markServerNetwork(String serverKey) {
+        String key = WorldContext.normalizeServerKey(serverKey);
+        if (key == null) {
             return false;
         }
-        return serverSeeds.remove(key) != null;
+        if (serverNetworks == null) {
+            serverNetworks = new LinkedHashSet<String>();
+        }
+        return serverNetworks.add(key);
+    }
+
+    private static String worldKey(String serverKey, long worldHash) {
+        return serverKey + WORLD_SEPARATOR + Long.toHexString(worldHash);
     }
 
     public int getSavedServerCount() {
         return serverSeeds == null ? 0 : serverSeeds.size();
     }
 
+    /** A saved seed, and whether it could be for another world of the same server. */
+    public static final class FoundSeed {
+        public final SavedServerSeed entry;
+        public final boolean uncertain;
+
+        FoundSeed(SavedServerSeed entry, boolean uncertain) {
+            this.entry = entry;
+            this.uncertain = uncertain;
+        }
+    }
+
     public static final class SavedServerSeed {
         private long seed;
         private String worldType = WorldType.DEFAULT.getId();
+        /** True when the player typed it, false when it came from /seed. */
+        private boolean typed = true;
+        /** The fingerprint it was entered under, when that one doesn't match the seed. */
+        private Long worldHash;
 
         public SavedServerSeed() {
         }
@@ -187,6 +297,10 @@ public final class ModConfig {
 
         public long getSeed() {
             return seed;
+        }
+
+        public boolean isTyped() {
+            return typed;
         }
 
         public WorldType getWorldType() {

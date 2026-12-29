@@ -291,20 +291,8 @@ public final class WorldExplorerScreen extends Screen {
         if (seedInput == null || openButton == null) {
             return;
         }
-        String raw = seedInput.getValue();
-        if (raw == null || raw.trim().isEmpty()) {
-            validationError = null;
-            openButton.active = false;
-            return;
-        }
-        try {
-            OptionalLong parsed = SeedParser.parse(raw);
-            validationError = null;
-            openButton.active = parsed.isPresent();
-        } catch (IllegalArgumentException e) {
-            validationError = McCompat.translatable("screen." + ModConstants.MOD_ID + ".invalid_seed");
-            openButton.active = false;
-        }
+        validationError = null;
+        openButton.active = SeedParser.parse(seedInput.getValue()).isPresent();
     }
 
     private void onConfirmOpen(boolean copyOnly) {
@@ -320,6 +308,10 @@ public final class WorldExplorerScreen extends Screen {
                 WorldExplorerClient.saveConfig();
             }
         }
+        if (resolvedSeed.isUncertain()) {
+            // The player has seen the seed and gone on: don't ask again in this world.
+            WorldExplorerClient.useTypedSeed(context, resolvedSeed.getSeed(), resolvedSeed.getWorldType(), false);
+        }
         boolean fallbackOverworld = !context.isSupportedDimension();
         ViewMode mode = viewModeOverride != null ? viewModeOverride : WorldExplorerClient.getConfig().getViewMode();
         String url = WorldExplorerClient.buildUrl(
@@ -331,7 +323,7 @@ public final class WorldExplorerScreen extends Screen {
         );
         closeModal();
         if (copyOnly) {
-            WorldExplorerClient.copyUrlWithFeedback(mc, url);
+            WorldExplorerClient.copyUrlWithFeedback(mc, context, url);
         } else {
             WorldExplorerClient.openContextUrlInBrowser(mc, context, url, fallbackOverworld);
         }
@@ -342,30 +334,21 @@ public final class WorldExplorerScreen extends Screen {
         if (mc == null || seedInput == null) {
             return;
         }
-        OptionalLong parsed;
-        try {
-            parsed = SeedParser.parse(seedInput.getValue());
-        } catch (IllegalArgumentException e) {
-            validationError = McCompat.translatable("screen." + ModConstants.MOD_ID + ".invalid_seed");
-            return;
-        }
+        OptionalLong parsed = SeedParser.parse(seedInput.getValue());
         if (!parsed.isPresent()) {
             validationError = McCompat.translatable("screen." + ModConstants.MOD_ID + ".invalid_seed");
             return;
         }
         long seed = parsed.getAsLong();
-        if (saveServerCheckbox != null && saveServerCheckbox.selected() && context.getServerKey() != null) {
-            WorldExplorerClient.getConfig().putServerSeed(context.getServerKey(), seed, chosenWorldType);
-            WorldExplorerClient.saveConfig();
-        }
-        WorldExplorerClient.getSeedState().onSeedCommandSuccess(seed);
+        boolean save = saveServerCheckbox != null && saveServerCheckbox.selected();
+        WorldExplorerClient.useTypedSeed(context, seed, chosenWorldType, save);
 
         boolean fallbackOverworld = !context.isSupportedDimension();
         ViewMode mode = viewModeOverride != null ? viewModeOverride : WorldExplorerClient.getConfig().getViewMode();
         String url = WorldExplorerClient.buildUrl(context, seed, chosenWorldType, mode, fallbackOverworld);
         closeModal();
         if (copyOnly) {
-            WorldExplorerClient.copyUrlWithFeedback(mc, url);
+            WorldExplorerClient.copyUrlWithFeedback(mc, context, url);
         } else {
             WorldExplorerClient.openContextUrlInBrowser(mc, context, url, fallbackOverworld);
         }
@@ -416,6 +399,16 @@ public final class WorldExplorerScreen extends Screen {
                 Integer.toString(context.getBlockX()),
                 Integer.toString(context.getBlockZ())
         );
+    }
+
+    /** A warning when the map may be wrong here, otherwise a tip. */
+    private Component noteLineComponent() {
+        String key = resolvedSeed.isUncertain() ? ".several_worlds" : context.isCustomWorld() ? ".custom_world" : ".shift_tip";
+        return McCompat.translatable("screen." + ModConstants.MOD_ID + key);
+    }
+
+    private int noteLineColor() {
+        return resolvedSeed.isUncertain() || context.isCustomWorld() ? COLOR_WARN : COLOR_MUTED;
     }
 
     private Component versionLineComponent(boolean includeWorldType) {
@@ -482,7 +475,7 @@ public final class WorldExplorerScreen extends Screen {
             graphics.text(this.font, seedLineComponent(), leftX, panelTop + 34, COLOR_TEXT);
             graphics.text(this.font, positionLineComponent(), leftX, panelTop + 50, COLOR_TEXT);
             graphics.text(this.font, versionLineComponent(true), leftX, panelTop + 66, COLOR_MUTED);
-            graphics.text(this.font, McCompat.translatable("screen." + ModConstants.MOD_ID + ".shift_tip"), leftX, panelTop + 84, COLOR_MUTED);
+            graphics.text(this.font, noteLineComponent(), leftX, panelTop + 84, noteLineColor());
         }
     }
     //?} else if >=1.20.2 {
@@ -519,7 +512,7 @@ public final class WorldExplorerScreen extends Screen {
             graphics.drawString(this.font, seedLineComponent(), leftX, panelTop + 34, COLOR_TEXT);
             graphics.drawString(this.font, positionLineComponent(), leftX, panelTop + 50, COLOR_TEXT);
             graphics.drawString(this.font, versionLineComponent(true), leftX, panelTop + 66, COLOR_MUTED);
-            graphics.drawString(this.font, McCompat.translatable("screen." + ModConstants.MOD_ID + ".shift_tip"), leftX, panelTop + 84, COLOR_MUTED);
+            graphics.drawString(this.font, noteLineComponent(), leftX, panelTop + 84, noteLineColor());
         }
     }
     *///?} else if >=1.20 {
@@ -549,7 +542,7 @@ public final class WorldExplorerScreen extends Screen {
             graphics.drawString(this.font, seedLineComponent(), leftX, panelTop + 34, COLOR_TEXT);
             graphics.drawString(this.font, positionLineComponent(), leftX, panelTop + 50, COLOR_TEXT);
             graphics.drawString(this.font, versionLineComponent(true), leftX, panelTop + 66, COLOR_MUTED);
-            graphics.drawString(this.font, McCompat.translatable("screen." + ModConstants.MOD_ID + ".shift_tip"), leftX, panelTop + 84, COLOR_MUTED);
+            graphics.drawString(this.font, noteLineComponent(), leftX, panelTop + 84, noteLineColor());
         }
     }
     *///?} else {
@@ -579,7 +572,7 @@ public final class WorldExplorerScreen extends Screen {
             drawString(poseStack, this.font, seedLineComponent(), leftX, panelTop + 34, COLOR_TEXT);
             drawString(poseStack, this.font, positionLineComponent(), leftX, panelTop + 50, COLOR_TEXT);
             drawString(poseStack, this.font, versionLineComponent(true), leftX, panelTop + 66, COLOR_MUTED);
-            drawString(poseStack, this.font, McCompat.translatable("screen." + ModConstants.MOD_ID + ".shift_tip"), leftX, panelTop + 84, COLOR_MUTED);
+            drawString(poseStack, this.font, noteLineComponent(), leftX, panelTop + 84, noteLineColor());
         }
     }
     *///?}

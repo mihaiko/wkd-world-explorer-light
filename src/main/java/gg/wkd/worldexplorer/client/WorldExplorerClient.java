@@ -9,14 +9,19 @@ import gg.wkd.worldexplorer.core.SeedResolutionState;
 import gg.wkd.worldexplorer.core.ViewMode;
 import gg.wkd.worldexplorer.core.WorldContext;
 import gg.wkd.worldexplorer.core.WorldExplorerUrlBuilder;
+import gg.wkd.worldexplorer.core.WorldHash;
 import gg.wkd.worldexplorer.core.WorldType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.nio.file.Path;
 import java.util.OptionalLong;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Consumer;
 
 /**
  * Shared client controller invoked by Fabric, NeoForge, and Forge platform entrypoints.
@@ -28,8 +33,11 @@ public final class WorldExplorerClient {
     private static final CooldownGuard cooldown = new CooldownGuard(ModConstants.DEFAULT_COOLDOWN_MS);
     private static KeyMapping openKey;
 
+    private static final Queue<Consumer<Minecraft>> nextTick = new ConcurrentLinkedQueue<Consumer<Minecraft>>();
+
     private static PendingAction pendingAction;
     private static boolean wasInWorld = false;
+    private static WeakReference<Object> lastConnection = new WeakReference<Object>(null);
 
     private WorldExplorerClient() {
     }
@@ -65,6 +73,27 @@ public final class WorldExplorerClient {
         return seedState;
     }
 
+    /** Runs the action at the end of the next tick spent in a world. */
+    public static void runNextTick(Consumer<Minecraft> action) {
+        nextTick.add(action);
+    }
+
+    /**
+     * A server network moves the player to another world over the same connection. Remember such
+     * addresses: from 26.4 on nothing else tells their worlds apart.
+     */
+    private static void noteServerNetwork(Minecraft mc) {
+        if (mc.getSingleplayerServer() != null || mc.getConnection() == null) {
+            return;
+        }
+        Object connection = mc.getConnection().getConnection();
+        if (connection != null && connection == lastConnection.get()
+                && config.markServerNetwork(WorldContextCollector.resolveServerKey(mc))) {
+            saveConfig();
+        }
+        lastConnection = new WeakReference<Object>(connection);
+    }
+
     public static void onClientTick(Minecraft mc) {
         if (mc == null) {
             return;
@@ -74,13 +103,21 @@ public final class WorldExplorerClient {
         if (!inWorld) {
             if (wasInWorld) {
                 wasInWorld = false;
+                nextTick.clear();
                 pendingAction = null;
                 seedState.resetSession();
                 cooldown.reset();
             }
             return;
         }
-        wasInWorld = true;
+        if (!wasInWorld) {
+            wasInWorld = true;
+            noteServerNetwork(mc);
+        }
+
+        for (Consumer<Minecraft> action = nextTick.poll(); action != null; action = nextTick.poll()) {
+            action.accept(mc);
+        }
 
         // Check whether an in-flight /seed probe timed out.
         if (seedState.pollProbeTimeout(ModConstants.SEED_PROBE_TIMEOUT_MS)) {
@@ -110,7 +147,7 @@ public final class WorldExplorerClient {
 
     public static void onServerSeedSync(Minecraft mc, long seed, WorldType worldType) {
         String serverKey = WorldContextCollector.resolveServerKey(mc);
-        seedState.onServerSyncedSeed(serverKey, seed, worldType);
+        seedState.onServerSyncedSeed(serverKey, McCompat.getWorldHash(mc), seed, worldType);
         PendingAction pending = pendingAction;
         if (pending != null) {
             pendingAction = null;
@@ -132,12 +169,14 @@ public final class WorldExplorerClient {
         OptionalLong extracted = McCompat.extractSeedFromComponent(message, awaiting);
         if (extracted.isPresent()) {
             long seed = extracted.getAsLong();
+            String serverKey = WorldContextCollector.resolveServerKey(mc);
+            Long worldHash = McCompat.getWorldHash(mc);
+            seedState.enterWorld(serverKey, worldHash);
             seedState.onSeedCommandSuccess(seed);
 
-            String serverKey = WorldContextCollector.resolveServerKey(mc);
-            if (serverKey != null && config.getServerSeed(serverKey) == null) {
-                config.putServerSeed(serverKey, seed, WorldType.DEFAULT);
-                saveConfig();
+            // Save only what is surely this world's seed; a plain chat line may be about something else.
+            if (serverKey != null && (McCompat.isSeedAnswer(message) || WorldHash.matches(worldHash, seed))) {
+                saveSeedAnswer(serverKey, worldHash, seed);
             }
 
             if (awaiting) {
@@ -169,6 +208,17 @@ public final class WorldExplorerClient {
         return false;
     }
 
+    /** Replaces an older saved seed; the world type isn't in the answer, so the one already set stays. */
+    private static void saveSeedAnswer(String serverKey, Long worldHash, long seed) {
+        ModConfig.FoundSeed saved = config.findServerSeed(serverKey, worldHash);
+        if (saved != null && saved.entry.getSeed() == seed) {
+            return;
+        }
+        WorldType worldType = saved != null ? saved.entry.getWorldType() : WorldType.DEFAULT;
+        config.putServerSeed(serverKey, worldHash, seed, worldType, false);
+        saveConfig();
+    }
+
     public static void trigger(Minecraft mc, TriggerMode mode, ViewMode viewModeOverride, boolean skipProbe) {
         WorldContext ctx = WorldContextCollector.collect(mc);
         if (ctx == null) {
@@ -197,11 +247,17 @@ public final class WorldExplorerClient {
             return;
         }
 
+        // On a server with several worlds, let the player check that the saved seed is for this one.
+        if (resolved.isUncertain()) {
+            openModal(mc, ctx, viewModeOverride, false);
+            return;
+        }
+
         ViewMode effectiveViewMode = viewModeOverride != null ? viewModeOverride : config.getViewMode();
         String url = buildUrl(ctx, resolved.getSeed(), resolved.getWorldType(), effectiveViewMode, false);
 
         if (mode == TriggerMode.COPY) {
-            copyUrlWithFeedback(mc, url);
+            copyUrlWithFeedback(mc, ctx, url);
             return;
         }
 
@@ -259,7 +315,7 @@ public final class WorldExplorerClient {
         Component toast = fallbackToOverworld
                 ? McCompat.translatable("message." + ModConstants.MOD_ID + ".opened_overworld")
                 : McCompat.translatable(
-                        "message." + ModConstants.MOD_ID + ".opened",
+                        "message." + ModConstants.MOD_ID + (ctx.isCustomWorld() ? ".opened_custom" : ".opened"),
                         ctx.getDimension().getDisplayName(),
                         ctx.getBlockX(),
                         ctx.getBlockZ()
@@ -275,9 +331,10 @@ public final class WorldExplorerClient {
         );
     }
 
-    public static void copyUrlWithFeedback(Minecraft mc, String url) {
+    public static void copyUrlWithFeedback(Minecraft mc, WorldContext ctx, String url) {
         McCompat.setClipboard(mc, url);
-        McCompat.sendActionBar(mc, McCompat.translatable("message." + ModConstants.MOD_ID + ".copied"));
+        McCompat.sendActionBar(mc, McCompat.translatable(
+                "message." + ModConstants.MOD_ID + (ctx.isCustomWorld() ? ".copied_custom" : ".copied")));
     }
 
     private static void openUriInBrowser(Minecraft mc, String url, Component successToast) {
@@ -301,23 +358,28 @@ public final class WorldExplorerClient {
         if (ctx.isSingleplayer()) {
             return McCompat.translatable("message." + ModConstants.MOD_ID + ".seed_singleplayer_only_mp");
         }
-        OptionalLong parsed;
-        try {
-            parsed = SeedParser.parse(rawSeed);
-        } catch (IllegalArgumentException e) {
-            return McCompat.translatable("screen." + ModConstants.MOD_ID + ".invalid_seed");
-        }
+        OptionalLong parsed = SeedParser.parse(rawSeed);
         if (!parsed.isPresent()) {
             return McCompat.translatable("screen." + ModConstants.MOD_ID + ".invalid_seed");
         }
         long seed = parsed.getAsLong();
         WorldType wt = worldType != null ? worldType : WorldType.DEFAULT;
-        if (ctx.getServerKey() != null) {
-            config.putServerSeed(ctx.getServerKey(), seed, wt);
+        useTypedSeed(ctx, seed, wt, true);
+        return McCompat.translatable("message." + ModConstants.MOD_ID + ".seed_saved", Long.toString(seed), wt.getDisplayName());
+    }
+
+    /** Uses a seed the player entered or confirmed from now on, and saves it if asked to. */
+    public static void useTypedSeed(WorldContext ctx, long seed, WorldType worldType, boolean save) {
+        if (save && ctx.getServerKey() != null) {
+            config.putServerSeed(ctx.getServerKey(), ctx.getWorldHash(), seed, worldType, true);
             saveConfig();
         }
-        seedState.onSeedCommandSuccess(seed);
-        return McCompat.translatable("message." + ModConstants.MOD_ID + ".seed_saved", Long.toString(seed), wt.getDisplayName());
+        seedState.enterWorld(ctx.getServerKey(), ctx.getWorldHash());
+        seedState.onTypedSeed(seed, worldType);
+    }
+
+    public static boolean hasSavedServerSeed(Minecraft mc) {
+        return config.findServerSeed(WorldContextCollector.resolveServerKey(mc), McCompat.getWorldHash(mc)) != null;
     }
 
     public static Component clearManualServerSeed(Minecraft mc) {
@@ -325,11 +387,12 @@ public final class WorldExplorerClient {
         if (ctx == null || ctx.isSingleplayer() || ctx.getServerKey() == null) {
             return McCompat.translatable("message." + ModConstants.MOD_ID + ".seed_singleplayer_only_mp");
         }
-        boolean removed = config.removeServerSeed(ctx.getServerKey());
+        boolean removed = config.removeServerSeed(ctx.getServerKey(), ctx.getWorldHash());
         if (removed) {
             saveConfig();
         }
-        seedState.resetSession();
+        seedState.enterWorld(ctx.getServerKey(), ctx.getWorldHash());
+        seedState.clearPlayerSeeds();
         return removed
                 ? McCompat.translatable("message." + ModConstants.MOD_ID + ".seed_cleared")
                 : McCompat.translatable("message." + ModConstants.MOD_ID + ".seed_none_saved");

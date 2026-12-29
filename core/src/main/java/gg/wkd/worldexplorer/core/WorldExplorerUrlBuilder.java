@@ -43,7 +43,7 @@ public final class WorldExplorerUrlBuilder {
      * Returns the sanitized base World Explorer URL without any world parameters.
      */
     public static String buildBareUrl(String baseUrl) {
-        return normalizeBaseUrl(baseUrl);
+        return normalizeBaseUrl(baseUrl) + '?' + ModConstants.LINK_TAG;
     }
 
     /**
@@ -98,7 +98,7 @@ public final class WorldExplorerUrlBuilder {
         Map<String, String> params = new LinkedHashMap<String, String>();
         params.put("seed", Long.toString(request.seed));
         params.put("edition", "java");
-        params.put("version", version);
+        params.put("version", MinecraftVersionSupport.toLinkVersion(version));
         if (worldType == WorldType.LARGE_BIOMES && MinecraftVersionSupport.supportsLargeBiomes(version)) {
             params.put("worldType", WorldType.LARGE_BIOMES.getId());
         }
@@ -155,7 +155,7 @@ public final class WorldExplorerUrlBuilder {
             first = false;
             sb.append(encodeParam(entry.getKey())).append('=').append(encodeParam(entry.getValue()));
         }
-        return sb.toString();
+        return sb.append('&').append(ModConstants.LINK_TAG).toString();
     }
 
     private static String encodeParam(String value) {

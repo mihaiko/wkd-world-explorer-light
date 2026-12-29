@@ -139,10 +139,11 @@ public final class WorldExplorerCommands {
         return true;
     }
 
+    /**
+     * Waits for the next tick: the game closes the chat right after a command runs, and up to
+     * 1.21.10 that would close any window the command had just opened.
+     */
     private static void runOnClient(java.util.function.Consumer<Minecraft> action) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc != null) {
-            mc.execute(() -> action.accept(mc));
-        }
+        WorldExplorerClient.runNextTick(action);
     }
 }

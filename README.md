@@ -39,45 +39,57 @@ In singleplayer, the mod reads the world seed and Large Biomes setting directly.
 
 On multiplayer servers, Minecraft clients don't receive the world seed from vanilla servers. The mod resolves it in order:
 
-1. An optional server-side sync packet if the server also has the mod installed and enabled it.
-2. A seed you previously saved for that server (`config/wkd-world-explorer-light.json`).
+1. A seed you entered or saved for that world (`config/wkd-world-explorer-light.json`).
+2. An optional server-side sync packet if the server also has the mod installed and enabled it.
 3. Trying `/seed` automatically once per session (can be turned off in settings).
 4. Prompting you to enter the seed manually, retry `/seed`, or open World Explorer without the server's seed.
 
-If you install this JAR on a dedicated server, seed sharing is **off by default**. To enable it, edit `config/wkd-world-explorer-light-server.json`:
+Saved seeds are kept per world, so the worlds of a server network don't get mixed up. From Minecraft 26.4 on, servers no longer send what the mod needs to tell worlds apart, so on a network it shows you the saved seed and asks if it's the right one.
+
+If you install this JAR on a dedicated server, seed sharing is **off by default**. To enable it, set `shareSeed` to `true` in `config/wkd-world-explorer-light-server.json`:
 
 ```json
 {
-  "shareSeed": false,
+  "shareSeed": true,
   "opOnly": false
 }
 ```
 
 ## Supported Versions
 
-| Minecraft | Fabric | NeoForge | Forge |
+Pick the file by its name (first column). The other columns show which Minecraft versions it runs on with each loader.
+
+| File | Fabric | NeoForge | Forge |
 | --- | --- | --- | --- |
 | 1.16.1 | 1.16.1 | - | - |
-| 1.16.2 - 1.16.5 | 1.16.5 | - | 1.16.5 |
-| 1.17 - 1.17.1 | 1.17.1 | - | 1.17.1 |
+| 1.16.5 | 1.16.2 - 1.16.5 | - | 1.16.5 |
+| 1.17.1 | 1.17 - 1.17.1 | - | 1.17.1 |
 | 1.18.2 | 1.18.2 | - | 1.18.2 |
-| 1.19 - 1.19.2 | 1.19.2 | - | 1.19.2 |
-| 1.19.3 - 1.19.4 | 1.19.4 | - | 1.19.4 |
-| 1.20 - 1.20.1 | 1.20.1 | - | 1.20.1 |
-| 1.20.3 - 1.20.4 | 1.20.4 | 1.20.4 | 1.20.4 |
-| 1.20.5 - 1.20.6 | 1.20.6 | 1.20.6 | - |
-| 1.21 - 1.21.1 | 1.21.1 | 1.21.1 | 1.21.1 |
+| 1.19 | 1.19 | - | - |
+| 1.19.2 | 1.19.1 - 1.19.2 | - | 1.19.2 |
+| 1.19.3 | 1.19.3 | - | - |
+| 1.19.4 | 1.19.4 | - | 1.19.4 |
+| 1.20.1 | 1.20 - 1.20.1 | - | 1.20.1 |
+| 1.20.4 | 1.20.3 - 1.20.4 | 1.20.4 | 1.20.4 |
+| 1.20.6 | 1.20.5 - 1.20.6 | 1.20.6 | - |
+| 1.21.1 | 1.21 - 1.21.1 | 1.21.1 | 1.21.1 |
 | 1.21.4 | 1.21.4 | 1.21.4 | 1.21.4 |
 | 1.21.5 | 1.21.5 | 1.21.5 | - |
-| 1.21.6 - 1.21.8 | 1.21.8 | 1.21.8 | - |
-| 1.21.9 - 1.21.10 | 1.21.10 | 1.21.10 | - |
+| 1.21.8 | 1.21.6 - 1.21.8 | 1.21.6 - 1.21.8 | - |
+| 1.21.10 | 1.21.9 - 1.21.10 | 1.21.9 - 1.21.10 | - |
 | 1.21.11 | 1.21.11 | 1.21.11 | - |
-| 26.1 - 26.1.2 | 26.1.2 | 26.1.2 | - |
+| 26.1.2 | 26.1 - 26.1.2 | 26.1 - 26.1.2 | - |
 | 26.2 | 26.2 | 26.2 | - |
 | 26.3 | 26.3 | 26.3 | - |
-| 26.4 - 26.4.1 | 26.4.1 | 26.4.1 | - |
+| 26.4.1 | 26.4 - 26.4.1 | 26.4 - 26.4.1 | - |
+
+The map can't match worlds made another way: Superflat, Amplified, Single Biome, and worlds shaped by mods or datapacks. The mod tells you when it notices one.
 
 Fabric builds require [Fabric API](https://modrinth.com/mod/fabric-api). Mod Menu is optional. NeoForge and Forge builds have no required dependencies.
+
+## Privacy
+
+The mod sends nothing by itself. The link it opens holds the seed and your position, because World Explorer needs them, and a fixed tag (`utm_source=wkd-mod`) that lets wkd.gg count visits from the mod.
 
 ## Building
 

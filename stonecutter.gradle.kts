@@ -51,6 +51,12 @@ stonecutter parameters {
         string(isForge116) { replace("net.minecraft.world.level.biome.BiomeSource", "net.minecraft.world.biome.provider.BiomeProvider") }
         string(isForge116) { replace("net.minecraft.world.level.biome.OverworldBiomeSource", "net.minecraft.world.biome.provider.OverworldBiomeProvider") }
 
+        string(isForge116) { replace("net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator", "net.minecraft.world.gen.NoiseChunkGenerator") }
+        string(isForge116) { replace("net.minecraft.world.level.levelgen.NoiseGeneratorSettings", "net.minecraft.world.gen.DimensionSettings") }
+        string(isForge116) { replace("net.minecraft.core.Registry", "net.minecraft.util.registry.Registry") }
+
+        regex(isForge116) { replace("\\bNoiseBasedChunkGenerator\\b", "NoiseChunkGenerator", "\\bNoiseChunkGenerator\\b", "NoiseBasedChunkGenerator") }
+        regex(isForge116) { replace("\\bNoiseGeneratorSettings\\b", "DimensionSettings", "\\bDimensionSettings\\b", "NoiseGeneratorSettings") }
         regex(isForge116) { replace("\\bInputConstants\\b", "InputMappings", "\\bInputMappings\\b", "InputConstants") }
         regex(isForge116) { replace("\\bPoseStack\\b", "MatrixStack", "\\bMatrixStack\\b", "PoseStack") }
         regex(isForge116) { replace("\\bKeyMapping\\b", "KeyBinding", "\\bKeyBinding\\b", "KeyMapping") }
@@ -86,17 +92,19 @@ val modrinthProjectIdProp = findProperty("modrinth_project_id")?.toString()?.tri
 val curseforgeProjectIdProp = findProperty("curseforge_project_id")?.toString()?.trim().orEmpty()
 val githubRepoProp = findProperty("github_repository")?.toString()?.trim().orEmpty()
 
+// Forge and NeoForge have a version of their own for every Minecraft release, so one file rarely covers two.
+// Keep this in step with the version ranges in versions/*/gradle.properties and the table in README.md.
 fun compatibleMcVersions(mcVersion: String, loader: String): List<String> = when (mcVersion) {
     "1.16.1" -> listOf("1.16.1")
     "1.16.5" -> if (loader == "fabric") listOf("1.16.2", "1.16.3", "1.16.4", "1.16.5") else listOf("1.16.5")
     "1.17.1" -> if (loader == "fabric") listOf("1.17", "1.17.1") else listOf("1.17.1")
     "1.18.2" -> listOf("1.18.2")
-    "1.19.2" -> if (loader == "fabric") listOf("1.19", "1.19.1", "1.19.2") else listOf("1.19.1", "1.19.2")
-    "1.19.4" -> listOf("1.19.3", "1.19.4")
+    "1.19.2" -> if (loader == "fabric") listOf("1.19.1", "1.19.2") else listOf("1.19.2")
+    "1.19.4" -> listOf("1.19.4")
     "1.20.1" -> if (loader == "fabric") listOf("1.20", "1.20.1") else listOf("1.20.1")
     "1.20.4" -> if (loader == "fabric") listOf("1.20.3", "1.20.4") else listOf("1.20.4")
-    "1.20.6" -> listOf("1.20.5", "1.20.6")
-    "1.21.1" -> listOf("1.21", "1.21.1")
+    "1.20.6" -> if (loader == "fabric") listOf("1.20.5", "1.20.6") else listOf("1.20.6")
+    "1.21.1" -> if (loader == "fabric") listOf("1.21", "1.21.1") else listOf("1.21.1")
     "1.21.4" -> listOf("1.21.4")
     "1.21.5" -> listOf("1.21.5")
     "1.21.8" -> listOf("1.21.6", "1.21.7", "1.21.8")

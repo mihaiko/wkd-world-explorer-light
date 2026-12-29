@@ -1,26 +1,25 @@
 package gg.wkd.worldexplorer.core;
 
-import java.math.BigInteger;
 import java.util.OptionalLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class SeedParser {
-    private static final Pattern NUMERIC_SEED = Pattern.compile("^[+-]?\\d+$");
     private static final Pattern BRACKETED_NUMBER = Pattern.compile("\\[\\s*([+-]?\\d+)\\s*]");
     private static final Pattern ANY_LONG = Pattern.compile("(?<![\\w.])([+-]?\\d+)(?![\\w.])");
-    private static final BigInteger MIN_SIGNED_64 = BigInteger.ONE.shiftLeft(63).negate();
-    private static final BigInteger MAX_UNSIGNED_64 = BigInteger.ONE.shiftLeft(64).subtract(BigInteger.ONE);
+    /** A whole chat line that is a seed answer, such as "Seed: [123]" or "World seed: 123". */
+    private static final Pattern SEED_ANSWER_LINE = Pattern.compile(
+            "^\\s*(?:the\\s+)?(?:world\\s+)?seed\\s*(?::|=|\\bis\\b)\\s*(?:\\[\\s*([+-]?\\d+)\\s*]|([+-]?\\d+))\\s*\\.?\\s*$",
+            Pattern.CASE_INSENSITIVE
+    );
 
     private SeedParser() {
     }
 
     /**
-     * Parses a seed string using Java Edition rules:
-     * numeric values in [-2^63, 2^64 - 1] convert to a signed 64-bit long,
-     * non-numeric strings hash via String.hashCode(), and blank input returns empty.
-     *
-     * @throws IllegalArgumentException if a numeric seed is outside the 64-bit range.
+     * Parses a seed the way Minecraft Java Edition does (WorldOptions.parseSeed):
+     * whatever fits a signed 64-bit number is that number, and everything else, longer
+     * numbers included, is the text's hashCode(). Blank input returns empty.
      */
     public static OptionalLong parse(String raw) {
         if (raw == null) {
@@ -30,27 +29,16 @@ public final class SeedParser {
         if (trimmed.isEmpty()) {
             return OptionalLong.empty();
         }
-        if (NUMERIC_SEED.matcher(trimmed).matches()) {
-            BigInteger value = new BigInteger(trimmed);
-            if (value.compareTo(MIN_SIGNED_64) < 0 || value.compareTo(MAX_UNSIGNED_64) > 0) {
-                throw new IllegalArgumentException("Numeric seed is outside the 64-bit seed range.");
-            }
-            return OptionalLong.of(value.longValue());
-        }
-        return OptionalLong.of((long) trimmed.hashCode());
-    }
-
-    public static OptionalLong tryParse(String raw) {
         try {
-            return parse(raw);
-        } catch (IllegalArgumentException ignored) {
-            return OptionalLong.empty();
+            return OptionalLong.of(Long.parseLong(trimmed));
+        } catch (NumberFormatException ignored) {
+            return OptionalLong.of((long) trimmed.hashCode());
         }
     }
 
     /**
-     * Extracts a signed 64-bit seed from a vanilla or customized /seed chat message
-     * such as "Seed: [-123456789]" or "Seed: 123456789".
+     * Finds the seed inside a message that is already known to be the game's own /seed answer,
+     * such as "Seed: [-123456789]" in any language.
      */
     public static OptionalLong extractFromChatMessage(String text) {
         if (text == null || text.trim().isEmpty()) {
@@ -58,12 +46,35 @@ public final class SeedParser {
         }
         Matcher bracketed = BRACKETED_NUMBER.matcher(text);
         if (bracketed.find()) {
-            return tryParse(bracketed.group(1));
+            return exactLong(bracketed.group(1));
         }
         Matcher anyNumber = ANY_LONG.matcher(text);
         if (anyNumber.find()) {
-            return tryParse(anyNumber.group(1));
+            return exactLong(anyNumber.group(1));
         }
         return OptionalLong.empty();
+    }
+
+    /**
+     * Reads the seed from a plain chat line, only when the whole line is a seed answer.
+     * Other lines that mention seeds and numbers (shops, players talking) return empty.
+     */
+    public static OptionalLong extractFromAnswerLine(String text) {
+        if (text == null) {
+            return OptionalLong.empty();
+        }
+        Matcher answer = SEED_ANSWER_LINE.matcher(text);
+        if (!answer.matches()) {
+            return OptionalLong.empty();
+        }
+        return exactLong(answer.group(1) != null ? answer.group(1) : answer.group(2));
+    }
+
+    private static OptionalLong exactLong(String digits) {
+        try {
+            return OptionalLong.of(Long.parseLong(digits));
+        } catch (NumberFormatException ignored) {
+            return OptionalLong.empty();
+        }
     }
 }

@@ -6,6 +6,9 @@ public final class ModConstants {
     public static final String DEFAULT_BASE_URL = "https://wkd.gg/minecraft/world-explorer/";
     public static final String NETWORK_CHANNEL_PATH = "seed_sync";
 
+    /** Fixed tag on every link, so wkd.gg can count visits that come from the mod. Says nothing about the player or world. */
+    public static final String LINK_TAG = "utm_source=wkd-mod&utm_medium=referral";
+
     public static final String CLIENT_CONFIG_FILE = "wkd-world-explorer-light.json";
     public static final String SERVER_CONFIG_FILE = "wkd-world-explorer-light-server.json";
 

@@ -24,12 +24,26 @@ class MinecraftVersionSupportTest {
     }
 
     @Test
+    void firstReleasesGetTheirOwnNameInLinks() {
+        // In links "1.21" means 1.21.11, so the game's own "1.21" goes out as 1.21.0.
+        assertEquals("1.21.0", MinecraftVersionSupport.toLinkVersion("1.21"));
+        assertEquals("1.20.0", MinecraftVersionSupport.toLinkVersion("1.20"));
+        assertEquals("1.19.0", MinecraftVersionSupport.toLinkVersion("1.19"));
+        assertEquals("1.17.0", MinecraftVersionSupport.toLinkVersion("1.17-fabric"));
+        assertEquals("1.21.11", MinecraftVersionSupport.toLinkVersion("1.21.11"));
+        assertEquals("26.4", MinecraftVersionSupport.toLinkVersion("26.4"));
+        assertEquals("26.4.1", MinecraftVersionSupport.toLinkVersion("26.4.1"));
+        assertEquals("latest", MinecraftVersionSupport.toLinkVersion(""));
+    }
+
+    @Test
     void parsesNumericAndTextSeeds() {
         assertEquals(123456789L, SeedParser.parse("123456789").getAsLong());
         assertEquals(-9223372036854775808L, SeedParser.parse("-9223372036854775808").getAsLong());
-        // Unsigned 64-bit values wrap to signed 64-bit two's complement.
-        assertEquals(-1L, SeedParser.parse("18446744073709551615").getAsLong());
-        assertThrows(IllegalArgumentException.class, () -> SeedParser.parse("99999999999999999999999999999"));
+        assertEquals(5L, SeedParser.parse("+5").getAsLong());
+        // The game treats numbers that don't fit as text.
+        assertEquals(-929656225L, SeedParser.parse("10000000000000000000").getAsLong());
+        assertEquals("99999999999999999999".hashCode(), SeedParser.parse("99999999999999999999").getAsLong());
         assertEquals("glacier".hashCode(), SeedParser.parse("glacier").getAsLong());
         assertFalse(SeedParser.parse("   ").isPresent());
     }
@@ -40,5 +54,17 @@ class MinecraftVersionSupportTest {
         assertEquals(8675309L, SeedParser.extractFromChatMessage("Graine : [8675309]").getAsLong());
         assertEquals(100L, SeedParser.extractFromChatMessage("World seed is 100").getAsLong());
         assertFalse(SeedParser.extractFromChatMessage("You do not have permission").isPresent());
+    }
+
+    @Test
+    void onlyWholeSeedAnswersCountInPlainChat() {
+        assertEquals(-42L, SeedParser.extractFromAnswerLine("Seed: [-42]").getAsLong());
+        assertEquals(42L, SeedParser.extractFromAnswerLine("  world seed: 42 ").getAsLong());
+        assertEquals(100L, SeedParser.extractFromAnswerLine("The world seed is 100.").getAsLong());
+        assertFalse(SeedParser.extractFromAnswerLine("[Shop] Wheat Seeds x64 for $5").isPresent());
+        assertFalse(SeedParser.extractFromAnswerLine("Steve: my seed farm is at 1200 70 -300").isPresent());
+        assertFalse(SeedParser.extractFromAnswerLine("<Steve> Seed: 5").isPresent());
+        assertFalse(SeedParser.extractFromAnswerLine("Seed: 5 diamonds").isPresent());
+        assertFalse(SeedParser.extractFromAnswerLine(null).isPresent());
     }
 }

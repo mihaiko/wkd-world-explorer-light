@@ -83,7 +83,9 @@ public final class WorldExplorerFabricClient implements ClientModInitializer {
                 (client, handler, buf, responseSender) -> {
                     long seed = buf.readLong();
                     boolean largeBiomes = buf.readBoolean();
-                    WorldExplorerClient.onServerSeedSync(client, seed, largeBiomes ? WorldType.LARGE_BIOMES : WorldType.DEFAULT);
+                    // This runs on the network thread, before the player has joined: wait for the game to catch up.
+                    client.execute(() -> WorldExplorerClient.onServerSeedSync(
+                            client, seed, largeBiomes ? WorldType.LARGE_BIOMES : WorldType.DEFAULT));
                 }
         );
         *///?}

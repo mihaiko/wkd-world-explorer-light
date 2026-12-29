@@ -36,6 +36,18 @@ import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
 *///?}
 
+//? if >=26.4 {
+import net.minecraft.core.registries.Registries;
+//?} else if >=1.19.3 {
+/*import net.minecraft.core.registries.Registries;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+*///?} else {
+/*import net.minecraft.core.Registry;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+*///?}
+
 import java.net.URI;
 import java.util.Locale;
 import java.util.OptionalLong;
@@ -172,8 +184,10 @@ public final class McCompat {
         }
         //? if >=1.19.3 {
         mc.getConnection().sendCommand("seed");
-        //?} else if >=1.19 {
+        //?} else if >=1.19.1 {
         /*mc.player.commandUnsigned("seed");
+        *///?} else if >=1.19 {
+        /*mc.player.command("seed");
         *///?} else {
         /*mc.player.chat("/seed");
         *///?}
@@ -213,6 +227,67 @@ public final class McCompat {
         return WorldTypeDetector.detect(server.overworld());
     }
 
+    /**
+     * The seed fingerprint of the world the player is in (see WorldHash), or null.
+     * Minecraft 26.4 and later no longer send it.
+     */
+    public static Long getWorldHash(Minecraft mc) {
+        //? if >=26.4 {
+        return null;
+        //?} else {
+        /*if (mc.level == null) {
+            return null;
+        }
+        try {
+            // The only number each biome manager holds. Found by its type: its name differs between versions and loaders.
+            Object biomeManager = mc.level.getBiomeManager();
+            for (Field field : biomeManager.getClass().getDeclaredFields()) {
+                if (field.getType() == long.class && !Modifier.isStatic(field.getModifiers())) {
+                    field.setAccessible(true);
+                    return field.getLong(biomeManager);
+                }
+            }
+        } catch (Throwable ignored) {
+            // Without it the mod treats the world like one on 26.4.
+        }
+        return null;
+        *///?}
+    }
+
+    /** True if the server has biomes that don't come with the game. */
+    public static boolean hasModdedBiomes(Minecraft mc) {
+        if (mc.level == null) {
+            return false;
+        }
+        try {
+            //? if >=1.21.2 {
+            return WorldTypeDetector.hasModdedIds(mc.level.registryAccess().lookupOrThrow(Registries.BIOME).keySet());
+            //?} else if >=1.19.3 {
+            /*return WorldTypeDetector.hasModdedIds(mc.level.registryAccess().registryOrThrow(Registries.BIOME).keySet());
+            *///?} else if >=1.16.5 {
+            /*return WorldTypeDetector.hasModdedIds(mc.level.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).keySet());
+            *///?} else {
+            /*return WorldTypeDetector.hasModdedIds(Registry.BIOME.keySet());
+            *///?}
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** True only for the game's own answer to /seed, whatever the language. */
+    public static boolean isSeedAnswer(Component message) {
+        if (message == null) {
+            return false;
+        }
+        //? if >=1.19 {
+        return message.getContents() instanceof TranslatableContents
+                && "commands.seed.success".equals(((TranslatableContents) message.getContents()).getKey());
+        //?} else {
+        /*return message instanceof TranslatableComponent
+                && "commands.seed.success".equals(((TranslatableComponent) message).getKey());
+        *///?}
+    }
+
     public static OptionalLong extractSeedFromComponent(Component message, boolean allowPlainFallback) {
         if (message == null) {
             return OptionalLong.empty();
@@ -242,10 +317,7 @@ public final class McCompat {
         *///?}
 
         if (allowPlainFallback) {
-            String plain = message.getString();
-            if (plain != null && plain.toLowerCase(Locale.ROOT).contains("seed")) {
-                return SeedParser.extractFromChatMessage(plain);
-            }
+            return SeedParser.extractFromAnswerLine(message.getString());
         }
         return OptionalLong.empty();
     }

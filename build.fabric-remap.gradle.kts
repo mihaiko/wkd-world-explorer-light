@@ -69,7 +69,7 @@ tasks.withType<JavaCompile>().configureEach {
     }
 }
 
-val needsLegacyChatMixin = mcVersion in setOf("1.16.5", "1.17.1", "1.18.2", "1.19.2")
+val needsLegacyChatMixin = mcVersion in setOf("1.16.5", "1.17.1", "1.18.2", "1.19", "1.19.2")
 
 tasks.named<ProcessResources>("processResources") {
     exclude("META-INF/mods.toml", "META-INF/neoforge.mods.toml")

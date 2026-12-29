@@ -59,10 +59,10 @@ public final class WorldExplorerConfigScreen extends Screen {
     protected void init() {
         super.init();
         ModConfig cfg = WorldExplorerClient.getConfig();
-        String currentServerKey = WorldContextCollector.resolveServerKey(this.minecraft);
-        boolean hasSavedServerSeed = currentServerKey != null && cfg.getServerSeed(currentServerKey) != null;
+        boolean hasSavedServerSeed = WorldExplorerClient.hasSavedServerSeed(this.minecraft);
 
-        panelHeight = hasSavedServerSeed ? 268 : 244;
+        // The game's smallest screen is 240 high (Auto GUI scale at 720p, 1440p and 4K): stay well under it.
+        panelHeight = 206;
         panelLeft = (this.width - PANEL_WIDTH) / 2;
         panelTop = Math.max(10, (this.height - panelHeight) / 2);
 
@@ -85,7 +85,7 @@ public final class WorldExplorerConfigScreen extends Screen {
         y += 24;
 
         addWidgetCompat(McCompat.createButton(
-                innerX, y, innerWidth, 20,
+                innerX, y, halfW, 20,
                 McCompat.translatable("config." + ModConstants.MOD_ID + ".view_mode", draftViewMode.getDisplayName()),
                 btn -> {
                     draftViewMode = draftViewMode.next();
@@ -95,10 +95,8 @@ public final class WorldExplorerConfigScreen extends Screen {
                     ));
                 }
         ));
-        y += 24;
-
         addWidgetCompat(McCompat.createButton(
-                innerX, y, innerWidth, 20,
+                innerX + halfW + 8, y, halfW, 20,
                 McCompat.translatable("config." + ModConstants.MOD_ID + ".auto_pause", onOff(draftAutoPause)),
                 btn -> {
                     draftAutoPause = !draftAutoPause;
@@ -108,13 +106,26 @@ public final class WorldExplorerConfigScreen extends Screen {
         y += 24;
 
         addWidgetCompat(McCompat.createButton(
-                innerX, y, innerWidth, 20,
+                innerX, y, hasSavedServerSeed ? halfW : innerWidth, 20,
                 McCompat.translatable("config." + ModConstants.MOD_ID + ".auto_probe", onOff(draftAutoProbe)),
                 btn -> {
                     draftAutoProbe = !draftAutoProbe;
                     btn.setMessage(McCompat.translatable("config." + ModConstants.MOD_ID + ".auto_probe", onOff(draftAutoProbe)));
                 }
         ));
+        if (hasSavedServerSeed) {
+            addWidgetCompat(McCompat.createButton(
+                    innerX + halfW + 8, y, halfW, 20,
+                    McCompat.translatable("screen." + ModConstants.MOD_ID + ".clear_server_seed"),
+                    btn -> {
+                        if (this.minecraft != null) {
+                            Component result = WorldExplorerClient.clearManualServerSeed(this.minecraft);
+                            McCompat.sendActionBar(this.minecraft, result);
+                            btn.active = false;
+                        }
+                    }
+            ));
+        }
         y += 26;
 
         zoomLabelY = y;
@@ -145,21 +156,6 @@ public final class WorldExplorerConfigScreen extends Screen {
                 McCompat.translatable("screen." + ModConstants.MOD_ID + ".reset_url"),
                 btn -> baseUrlInput.setValue(ModConstants.DEFAULT_BASE_URL)
         ));
-        y += 26;
-
-        if (hasSavedServerSeed) {
-            addWidgetCompat(McCompat.createButton(
-                    innerX, y, innerWidth, 20,
-                    McCompat.translatable("screen." + ModConstants.MOD_ID + ".clear_server_seed"),
-                    btn -> {
-                        if (this.minecraft != null) {
-                            Component result = WorldExplorerClient.clearManualServerSeed(this.minecraft);
-                            McCompat.sendActionBar(this.minecraft, result);
-                            btn.active = false;
-                        }
-                    }
-            ));
-        }
 
         int footerY = panelTop + panelHeight - 28;
         addWidgetCompat(McCompat.createButton(

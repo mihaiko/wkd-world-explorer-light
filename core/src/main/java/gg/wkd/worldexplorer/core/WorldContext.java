@@ -12,6 +12,8 @@ public final class WorldContext {
     private final String serverKey;
     private final Long directSeed;
     private final WorldType directWorldType;
+    private final Long worldHash;
+    private final boolean customWorld;
 
     public WorldContext(
             String mcVersion,
@@ -26,6 +28,29 @@ public final class WorldContext {
             Long directSeed,
             WorldType directWorldType
     ) {
+        this(mcVersion, dimension, rawDimensionId, x, y, z, playerYawDegrees, singleplayer, serverKey,
+                directSeed, directWorldType, null, false);
+    }
+
+    /**
+     * @param worldHash   the world's seed fingerprint as the server sent it, or null when unknown.
+     * @param customWorld true for worlds World Explorer can't draw: Superflat, Amplified, modded generation.
+     */
+    public WorldContext(
+            String mcVersion,
+            DimensionType dimension,
+            String rawDimensionId,
+            double x,
+            double y,
+            double z,
+            float playerYawDegrees,
+            boolean singleplayer,
+            String serverKey,
+            Long directSeed,
+            WorldType directWorldType,
+            Long worldHash,
+            boolean customWorld
+    ) {
         this.mcVersion = MinecraftVersionSupport.normalizeVersion(mcVersion);
         this.dimension = dimension != null ? dimension : DimensionType.UNSUPPORTED;
         this.rawDimensionId = rawDimensionId != null ? rawDimensionId : this.dimension.getCanonicalId();
@@ -37,6 +62,8 @@ public final class WorldContext {
         this.serverKey = normalizeServerKey(serverKey);
         this.directSeed = directSeed;
         this.directWorldType = directWorldType;
+        this.worldHash = worldHash;
+        this.customWorld = customWorld;
     }
 
     public static String normalizeServerKey(String serverKey) {
@@ -101,6 +128,14 @@ public final class WorldContext {
 
     public WorldType getDirectWorldType() {
         return directWorldType;
+    }
+
+    public Long getWorldHash() {
+        return worldHash;
+    }
+
+    public boolean isCustomWorld() {
+        return customWorld;
     }
 
     public boolean isSupportedDimension() {

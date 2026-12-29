@@ -53,6 +53,7 @@ class WorldExplorerUrlBuilderTest {
         assertEquals("72", params.get("py"));
         assertEquals("1.5708", params.get("yaw"));
         assertEquals("60", params.get("distance"));
+        assertEquals("wkd-mod", params.get("utm_source"));
         // Surface-only: omit y so terrain is not sliced.
         assertFalse(params.containsKey("y"));
     }
@@ -77,11 +78,26 @@ class WorldExplorerUrlBuilderTest {
         assertEquals("0.5", params.get("zoom"));
         assertEquals("-11", params.get("px"));
         assertEquals("20", params.get("pz"));
+        assertEquals("wkd-mod", params.get("utm_source"));
         assertFalse(params.containsKey("worldType"));
         assertFalse(params.containsKey("y"));
         assertFalse(params.containsKey("yaw"));
         assertFalse(params.containsKey("distance"));
         assertFalse(params.containsKey("py"));
+    }
+
+    @Test
+    void firstReleaseOpensItsOwnMap() {
+        WorldContext ctx = new WorldContext(
+                "1.21", DimensionType.OVERWORLD, "minecraft:overworld",
+                0, 64, 0, 0f, true, null, 1L, WorldType.DEFAULT
+        );
+        String url = WorldExplorerUrlBuilder.buildContextUrl(new WorldExplorerUrlBuilder.UrlBuildRequest(
+                ModConstants.DEFAULT_BASE_URL, ctx, 1L, WorldType.DEFAULT,
+                ViewMode.VIEW_3D, 0.5, ModConstants.DEFAULT_DISTANCE_3D, false
+        ));
+        assertEquals("1.21.0", parseQuery(url).get("version"));
+        assertEquals("1.21", ctx.getMcVersion());
     }
 
     @Test
@@ -120,6 +136,7 @@ class WorldExplorerUrlBuilderTest {
         Map<String, String> params = parseQuery(url);
         assertEquals("0", params.get("dimension"));
         assertEquals("777", params.get("seed"));
+        assertEquals("wkd-mod", params.get("utm_source"));
         assertFalse(params.containsKey("x"));
         assertFalse(params.containsKey("z"));
         assertFalse(params.containsKey("px"));
@@ -130,9 +147,9 @@ class WorldExplorerUrlBuilderTest {
 
     @Test
     void bareUrlSanitizesInvalidSchemes() {
-        assertEquals(ModConstants.DEFAULT_BASE_URL, WorldExplorerUrlBuilder.buildBareUrl("javascript:alert(1)"));
-        assertEquals(ModConstants.DEFAULT_BASE_URL, WorldExplorerUrlBuilder.buildBareUrl("   "));
-        assertEquals("http://localhost:8080/world-explorer/", WorldExplorerUrlBuilder.buildBareUrl("http://localhost:8080/world-explorer/?seed=123#foo"));
+        assertEquals(ModConstants.DEFAULT_BASE_URL + "?utm_source=wkd-mod&utm_medium=referral", WorldExplorerUrlBuilder.buildBareUrl("javascript:alert(1)"));
+        assertEquals(ModConstants.DEFAULT_BASE_URL + "?utm_source=wkd-mod&utm_medium=referral", WorldExplorerUrlBuilder.buildBareUrl("   "));
+        assertEquals("http://localhost:8080/world-explorer/?utm_source=wkd-mod&utm_medium=referral", WorldExplorerUrlBuilder.buildBareUrl("http://localhost:8080/world-explorer/?seed=123#foo"));
     }
 
     private static Map<String, String> parseQuery(String url) {
