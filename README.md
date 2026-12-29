@@ -2,11 +2,23 @@
 
 A client-side Minecraft mod that opens [WKD World Explorer](https://wkd.gg/minecraft/world-explorer/) in your browser at your current world, seed, dimension, coordinates, and facing direction.
 
+![In-game confirmation dialog](https://cdn.modrinth.com/data/o3AUAQBp/images/0095b2d5010b528ceae4f182858e4bb5462fd4f3.png)
+
 ## Usage
 
 Press `,` (Comma, rebindable in Controls) while in a world to open World Explorer. Hold `Shift` while pressing the keybind to copy the link to your clipboard instead.
 
 By default, a confirmation dialog is shown before opening your browser. You can switch to direct open from the dialog checkbox or in the mod's settings screen (available via Mod Menu on Fabric, Mods -> Config on NeoForge/Forge, or `/wkd config`).
+
+## Screenshots
+
+Standing in-game, pressing `,`, and clicking **Open in Browser** opens the exact same spot in World Explorer's 3D view or 2D map:
+
+![In-game Minecraft view](https://cdn.modrinth.com/data/o3AUAQBp/images/2425fa23ff27c28adf39c72b28f60a8ad035b4b4.jpeg)
+
+![World Explorer 3D view in browser](https://cdn.modrinth.com/data/o3AUAQBp/images/04b6d9c8d51fcdea4f39c5510109bf4681f1a22b.jpeg)
+
+![World Explorer 2D map in browser](https://cdn.modrinth.com/data/o3AUAQBp/images/b3ab0e01fb5547510b91285d59940d068bcf226d.png)
 
 ### Commands
 

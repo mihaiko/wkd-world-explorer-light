@@ -163,6 +163,7 @@ subprojects {
                     projectId.set(modrinthProjectIdProp.ifEmpty { "DRY_RUN_MODRINTH_ID" })
                     accessToken.set(providers.environmentVariable("MODRINTH_TOKEN").orElse(providers.gradleProperty("modrinth_token")))
                     minecraftVersions.addAll(mcVersions)
+                    environment.set(CLIENT_ONLY_SERVER_OPTIONAL)
                     if (loader == "fabric") {
                         requires("fabric-api")
                         if (hasModMenu) {
