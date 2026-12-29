@@ -1,0 +1,36 @@
+# Gradle
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local secrets / publishing overrides
+local.properties
+.env
+
+# Minecraft run directories & mod outputs
+run/
+**/run/
+runs/
+**/runs/
+out/
+
+# Stonecutter
+versions/*/src/
+versions/*/build/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS & JVM logs
+.DS_Store
+Thumbs.db
+hs_err_pid*.log
+replay_pid*.log

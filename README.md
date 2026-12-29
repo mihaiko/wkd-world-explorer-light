@@ -1,0 +1,83 @@
+# WKD World Explorer Light
+
+A client-side Minecraft mod that opens [WKD World Explorer](https://wkd.gg/minecraft/world-explorer/) in your browser at your current world, seed, dimension, coordinates, and facing direction.
+
+## Usage
+
+Press `,` (Comma, rebindable in Controls) while in a world to open World Explorer. Hold `Shift` while pressing the keybind to copy the link to your clipboard instead.
+
+By default, a confirmation dialog is shown before opening your browser. You can switch to direct open from the dialog checkbox or in the mod's settings screen (available via Mod Menu on Fabric, Mods -> Config on NeoForge/Forge, or `/wkd config`).
+
+### Commands
+
+Both `/wkd` and `/worldexplorer` work client-side:
+
+| Command | Action |
+| --- | --- |
+| `/wkd` or `/wkd open` | Open World Explorer |
+| `/wkd copy` | Copy the World Explorer URL to clipboard |
+| `/wkd 2d` / `/wkd 3d` | Open in 2D or 3D mode for this launch |
+| `/wkd seed <seed> [default\|large-biomes]` | Save a seed for the current server |
+| `/wkd seed clear` | Remove the saved seed for the current server |
+| `/wkd config` | Open the settings screen |
+
+### Multiplayer Seeds & Optional Server Install
+
+In singleplayer, the mod reads the world seed and Large Biomes setting directly.
+
+On multiplayer servers, Minecraft clients don't receive the world seed from vanilla servers. The mod resolves it in order:
+
+1. An optional server-side sync packet if the server also has the mod installed and enabled it.
+2. A seed you previously saved for that server (`config/wkd-world-explorer-light.json`).
+3. Trying `/seed` automatically once per session (can be turned off in settings).
+4. Prompting you to enter the seed manually, retry `/seed`, or open World Explorer without the server's seed.
+
+If you install this JAR on a dedicated server, seed sharing is **off by default**. To enable it, edit `config/wkd-world-explorer-light-server.json`:
+
+```json
+{
+  "shareSeed": false,
+  "opOnly": false
+}
+```
+
+## Supported Versions
+
+| Minecraft | Fabric | NeoForge | Forge |
+| --- | --- | --- | --- |
+| 1.16.1 | 1.16.1 | - | - |
+| 1.16.2 - 1.16.5 | 1.16.5 | - | 1.16.5 |
+| 1.17 - 1.17.1 | 1.17.1 | - | 1.17.1 |
+| 1.18.2 | 1.18.2 | - | 1.18.2 |
+| 1.19 - 1.19.2 | 1.19.2 | - | 1.19.2 |
+| 1.19.3 - 1.19.4 | 1.19.4 | - | 1.19.4 |
+| 1.20 - 1.20.1 | 1.20.1 | - | 1.20.1 |
+| 1.20.3 - 1.20.4 | 1.20.4 | 1.20.4 | 1.20.4 |
+| 1.20.5 - 1.20.6 | 1.20.6 | 1.20.6 | - |
+| 1.21 - 1.21.1 | 1.21.1 | 1.21.1 | 1.21.1 |
+| 1.21.4 | 1.21.4 | 1.21.4 | 1.21.4 |
+| 1.21.5 | 1.21.5 | 1.21.5 | - |
+| 1.21.6 - 1.21.8 | 1.21.8 | 1.21.8 | - |
+| 1.21.9 - 1.21.10 | 1.21.10 | 1.21.10 | - |
+| 1.21.11 | 1.21.11 | 1.21.11 | - |
+| 26.1 - 26.1.2 | 26.1.2 | 26.1.2 | - |
+| 26.2 | 26.2 | 26.2 | - |
+| 26.3 | 26.3 | 26.3 | - |
+| 26.4 - 26.4.1 | 26.4.1 | 26.4.1 | - |
+
+Fabric builds require [Fabric API](https://modrinth.com/mod/fabric-api). Mod Menu is optional. NeoForge and Forge builds have no required dependencies.
+
+## Building
+
+Requires JDK 25 to run Gradle (older JDK toolchains are provisioned automatically).
+
+```bash
+./gradlew :core:test
+./gradlew chiseledBuild
+```
+
+Built JARs are collected in `build/libs/`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

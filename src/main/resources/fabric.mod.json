@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": [
+    "${mod_author}"
+  ],
+  "contact": {
+    "homepage": "${mod_homepage}",
+    "sources": "${mod_sources}",
+    "issues": "${mod_issues}"
+  },
+  "license": "${mod_license}",
+  "icon": "assets/${mod_id}/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "gg.wkd.worldexplorer.platform.fabric.WorldExplorerFabricMain"
+    ],
+    "client": [
+      "gg.wkd.worldexplorer.platform.fabric.WorldExplorerFabricClient"
+    ],
+    "modmenu": [
+      "gg.wkd.worldexplorer.platform.fabric.WorldExplorerModMenu"
+    ]
+  },
+  "mixins": [
+    "wkd_world_explorer_light.1161.mixins.json",
+    "wkd_world_explorer_light.1165.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${fabric_loader_min}",
+    "minecraft": "${mc_range_fabric}",
+    "java": ">=${java_version}",
+    "${fabric_api_dep_id}": "*"
+  }
+}
